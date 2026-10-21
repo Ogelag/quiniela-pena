@@ -960,9 +960,9 @@
         <!-- Aviso visible para quien NO puede subir la foto -->
         <p
           id="partidos-aviso-permiso"
-          class="hidden bg-amber-50 border border-amber-300 text-amber-800 p-3 rounded-lg text-xs font-semibold"
+          class="bg-amber-50 border border-amber-300 text-amber-800 p-3 rounded-lg text-xs font-semibold"
         >
-          ℹ️ Solo el jugador encargado de cerrar las jornadas puede subir la foto de los partidos.
+          ℹ️ Solo Borja, el encargado de cerrar las jornadas, puede subir la foto de los partidos.
         </p>
 
         <!-- Zona de subida (solo para quien tiene permiso) -->
@@ -5965,11 +5965,13 @@
       estado.classList.remove("hidden");
       visor.classList.add("hidden");
 
+      // El aviso lo ven todos los jugadores (Jose incluido), por lo que
+      // su acceso para subir la foto queda oculto.
+      aviso.classList.remove("hidden");
+
       if (puedeSubirFotoPartidos()) {
-        aviso.classList.add("hidden");
         subida.classList.remove("hidden");
       } else {
-        aviso.classList.remove("hidden");
         subida.classList.add("hidden");
       }
 
@@ -6113,7 +6115,7 @@
     async function subirFotoPartidos() {
 
       if (!puedeSubirFotoPartidos()) {
-        alert("Solo el jugador encargado de cerrar las jornadas puede subir la foto.");
+        alert("Solo Borja, el encargado de cerrar las jornadas, puede subir la foto.");
         return;
       }
 
@@ -6150,7 +6152,12 @@
       } catch (error) {
 
         console.error("Error al subir la foto:", error);
-        alert("❌ No se pudo subir la foto. Inténtalo de nuevo.");
+
+        if (error && error.code === "permission-denied") {
+          alert("❌ Firebase no permite escribir en la colección 'fotos_jornada'. Hay que habilitarla en las reglas de Firestore.");
+        } else {
+          alert("❌ No se pudo subir la foto (" + ((error && (error.code || error.message)) || "error desconocido") + ").");
+        }
 
       } finally {
 
@@ -6164,7 +6171,7 @@
     async function borrarFotoPartidos() {
 
       if (!puedeSubirFotoPartidos()) {
-        alert("Solo el jugador encargado de cerrar las jornadas puede modificar la foto.");
+        alert("Solo Borja, el encargado de cerrar las jornadas, puede modificar la foto.");
         return;
       }
 
