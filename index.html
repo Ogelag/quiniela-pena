@@ -381,6 +381,20 @@
 
           </div>
 
+
+          <div class="pt-2">
+
+            <button
+              id="btn-partidos-jornada"
+              type="button"
+              onclick="abrirModalPartidos()"
+              class="w-full py-2.5 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white shadow cursor-pointer"
+            >
+              📸 Partidos de la Jornada
+            </button>
+
+          </div>
+
         </div>
 
       </section>
@@ -884,6 +898,132 @@
           🔒 CERRAR JORNADA
         </button>
 
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- ========================================================= -->
+  <!-- MODAL: PARTIDOS DE LA JORNADA -->
+  <!-- ========================================================= -->
+
+  <div
+    id="modal-partidos"
+    class="fixed inset-0 bg-slate-900/70 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden"
+  >
+
+    <div
+      class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden"
+    >
+
+      <div class="p-4 border-b flex justify-between items-center bg-white">
+
+        <h2 class="text-lg font-bold text-gray-800">
+          📸 Partidos de la Jornada
+          (<span id="modal-partidos-lbl-jornada">J1</span>)
+        </h2>
+
+        <button
+          type="button"
+          onclick="cerrarModalPartidos()"
+          class="text-gray-400 hover:text-gray-600 font-bold text-xl"
+        >
+          ✖
+        </button>
+
+      </div>
+
+
+      <div class="p-4 overflow-y-auto space-y-4 flex-1 bg-white">
+
+        <p
+          id="partidos-estado"
+          class="text-xs text-gray-500 text-center"
+        >
+          Cargando...
+        </p>
+
+        <div id="partidos-visor" class="hidden space-y-2">
+          <img
+            id="partidos-img"
+            alt="Partidos de la jornada"
+            class="w-full rounded-lg border border-slate-200"
+          >
+          <p
+            id="partidos-meta"
+            class="text-[11px] text-gray-500 text-center"
+          ></p>
+        </div>
+
+        <!-- Aviso visible para quien NO puede subir la foto -->
+        <p
+          id="partidos-aviso-permiso"
+          class="hidden bg-amber-50 border border-amber-300 text-amber-800 p-3 rounded-lg text-xs font-semibold"
+        >
+          ℹ️ Solo el jugador encargado de cerrar las jornadas puede subir la foto de los partidos.
+        </p>
+
+        <!-- Zona de subida (solo para quien tiene permiso) -->
+        <div
+          id="partidos-subida"
+          class="hidden border-t pt-3 space-y-3"
+        >
+
+          <p class="text-xs font-semibold text-gray-500">
+            Subir o reemplazar la foto de esta jornada:
+          </p>
+
+          <input
+            type="file"
+            id="partidos-input-foto"
+            accept="image/*"
+            onchange="previsualizarFotoPartidos()"
+            class="block w-full text-xs"
+          >
+
+          <img
+            id="partidos-preview"
+            alt="Vista previa"
+            class="hidden w-full rounded-lg border border-slate-200"
+          >
+
+          <div class="flex flex-col sm:flex-row gap-2">
+
+            <button
+              type="button"
+              id="partidos-btn-subir"
+              onclick="subirFotoPartidos()"
+              class="flex-1 bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg transition shadow text-xs"
+            >
+              ⬆️ Subir foto
+            </button>
+
+            <button
+              type="button"
+              id="partidos-btn-borrar"
+              onclick="borrarFotoPartidos()"
+              class="hidden flex-1 bg-red-600 hover:bg-red-700 text-white font-bold py-2.5 rounded-lg transition shadow text-xs"
+            >
+              🗑️ Eliminar foto
+            </button>
+
+          </div>
+
+        </div>
+
+      </div>
+
+
+      <div class="p-4 border-t bg-white">
+        <button
+          type="button"
+          onclick="cerrarModalPartidos()"
+          class="w-full bg-gray-200 hover:bg-gray-300 text-gray-800 font-bold py-2.5 rounded-lg transition text-xs"
+        >
+          Cerrar
+        </button>
       </div>
 
     </div>
@@ -5778,6 +5918,276 @@
 
           }
         );
+
+    }
+
+
+    /* =========================================================
+       PARTIDOS DE LA JORNADA (FOTO)
+       ---------------------------------------------------------
+       Todos los jugadores pueden ver la foto de la jornada.
+       Solo puede subirla el encargado de cerrar las jornadas
+       (Borja). Jose tiene el mismo acceso, sin que se le
+       mencione en ningún mensaje visible para los demás.
+       La imagen se comprime y se guarda en la colección
+       "fotos_jornada" (un documento por jornada: J1, J2...).
+       ========================================================= */
+
+    let fotoPartidosNueva = null;
+    let fotoPartidosExiste = false;
+
+    function puedeSubirFotoPartidos() {
+      return (
+        usuarioActual === "Borja" ||
+        usuarioActual === "Jose"
+      );
+    }
+
+    async function abrirModalPartidos() {
+
+      const jornada = jornadaActual;
+
+      document.getElementById("modal-partidos-lbl-jornada").textContent = jornada;
+
+      const estado = document.getElementById("partidos-estado");
+      const visor = document.getElementById("partidos-visor");
+      const aviso = document.getElementById("partidos-aviso-permiso");
+      const subida = document.getElementById("partidos-subida");
+
+      fotoPartidosNueva = null;
+      fotoPartidosExiste = false;
+
+      document.getElementById("partidos-input-foto").value = "";
+      document.getElementById("partidos-preview").classList.add("hidden");
+      document.getElementById("partidos-btn-borrar").classList.add("hidden");
+
+      estado.textContent = "Cargando...";
+      estado.classList.remove("hidden");
+      visor.classList.add("hidden");
+
+      if (puedeSubirFotoPartidos()) {
+        aviso.classList.add("hidden");
+        subida.classList.remove("hidden");
+      } else {
+        aviso.classList.remove("hidden");
+        subida.classList.add("hidden");
+      }
+
+      document.getElementById("modal-partidos").classList.remove("hidden");
+
+      try {
+
+        const doc = await db.collection("fotos_jornada").doc(jornada).get();
+
+        // Si el usuario cambió de jornada mientras cargaba, se ignora.
+        if (jornada !== jornadaActual) return;
+
+        if (doc.exists && doc.data().imagen) {
+          mostrarFotoPartidos(doc.data());
+        } else {
+          estado.textContent = "Todavía no se ha subido la foto de los partidos de esta jornada.";
+        }
+
+      } catch (error) {
+
+        console.error("Error al cargar la foto de la jornada:", error);
+        estado.textContent = "No se ha podido cargar la foto. Inténtalo de nuevo.";
+
+      }
+
+    }
+
+    function mostrarFotoPartidos(datos) {
+
+      document.getElementById("partidos-img").src = datos.imagen;
+
+      let meta = "";
+      if (datos.fecha && datos.fecha.toDate) {
+        meta = "Subida el " + datos.fecha.toDate().toLocaleString("es-ES");
+      }
+      document.getElementById("partidos-meta").textContent = meta;
+
+      document.getElementById("partidos-estado").classList.add("hidden");
+      document.getElementById("partidos-visor").classList.remove("hidden");
+
+      fotoPartidosExiste = true;
+
+      if (puedeSubirFotoPartidos()) {
+        document.getElementById("partidos-btn-borrar").classList.remove("hidden");
+      }
+
+    }
+
+    function cerrarModalPartidos() {
+      document.getElementById("modal-partidos").classList.add("hidden");
+    }
+
+    /* Redimensiona y comprime la imagen para que quepa en Firestore (< 1 MB). */
+    function comprimirImagen(file) {
+
+      return new Promise((resolve, reject) => {
+
+        const lector = new FileReader();
+
+        lector.onerror = () => reject(new Error("No se pudo leer el archivo."));
+
+        lector.onload = () => {
+
+          const img = new Image();
+
+          img.onerror = () => reject(new Error("El archivo no es una imagen válida."));
+
+          img.onload = () => {
+
+            const MAX = 1400;
+            let ancho = img.width;
+            let alto = img.height;
+
+            if (Math.max(ancho, alto) > MAX) {
+              const k = MAX / Math.max(ancho, alto);
+              ancho = Math.round(ancho * k);
+              alto = Math.round(alto * k);
+            }
+
+            const canvas = document.createElement("canvas");
+            canvas.width = ancho;
+            canvas.height = alto;
+
+            const ctx = canvas.getContext("2d");
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, ancho, alto);
+            ctx.drawImage(img, 0, 0, ancho, alto);
+
+            let calidad = 0.85;
+            let data = canvas.toDataURL("image/jpeg", calidad);
+
+            while (data.length > 900000 && calidad > 0.3) {
+              calidad -= 0.1;
+              data = canvas.toDataURL("image/jpeg", calidad);
+            }
+
+            if (data.length > 900000) {
+              reject(new Error("La imagen es demasiado grande incluso comprimida."));
+              return;
+            }
+
+            resolve(data);
+
+          };
+
+          img.src = lector.result;
+
+        };
+
+        lector.readAsDataURL(file);
+
+      });
+
+    }
+
+    async function previsualizarFotoPartidos() {
+
+      const input = document.getElementById("partidos-input-foto");
+      const preview = document.getElementById("partidos-preview");
+
+      fotoPartidosNueva = null;
+      preview.classList.add("hidden");
+
+      if (!input.files || !input.files[0]) return;
+
+      try {
+
+        fotoPartidosNueva = await comprimirImagen(input.files[0]);
+        preview.src = fotoPartidosNueva;
+        preview.classList.remove("hidden");
+
+      } catch (error) {
+
+        alert("⚠️ " + error.message);
+        input.value = "";
+
+      }
+
+    }
+
+    async function subirFotoPartidos() {
+
+      if (!puedeSubirFotoPartidos()) {
+        alert("Solo el jugador encargado de cerrar las jornadas puede subir la foto.");
+        return;
+      }
+
+      if (!fotoPartidosNueva) {
+        alert("Selecciona primero una foto.");
+        return;
+      }
+
+      const btn = document.getElementById("partidos-btn-subir");
+      const textoOriginal = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = "Subiendo...";
+
+      try {
+
+        await db.collection("fotos_jornada").doc(jornadaActual).set({
+          imagen: fotoPartidosNueva,
+          subidaPor: usuarioActual,
+          fecha: firebase.firestore.FieldValue.serverTimestamp()
+        });
+
+        const doc = await db.collection("fotos_jornada").doc(jornadaActual).get();
+
+        if (doc.exists) {
+          mostrarFotoPartidos(doc.data());
+        }
+
+        fotoPartidosNueva = null;
+        document.getElementById("partidos-input-foto").value = "";
+        document.getElementById("partidos-preview").classList.add("hidden");
+
+        alert("✅ Foto subida correctamente.");
+
+      } catch (error) {
+
+        console.error("Error al subir la foto:", error);
+        alert("❌ No se pudo subir la foto. Inténtalo de nuevo.");
+
+      } finally {
+
+        btn.disabled = false;
+        btn.textContent = textoOriginal;
+
+      }
+
+    }
+
+    async function borrarFotoPartidos() {
+
+      if (!puedeSubirFotoPartidos()) {
+        alert("Solo el jugador encargado de cerrar las jornadas puede modificar la foto.");
+        return;
+      }
+
+      if (!confirm(`¿Eliminar la foto de ${jornadaActual}?`)) return;
+
+      try {
+
+        await db.collection("fotos_jornada").doc(jornadaActual).delete();
+
+        fotoPartidosExiste = false;
+        document.getElementById("partidos-visor").classList.add("hidden");
+        document.getElementById("partidos-btn-borrar").classList.add("hidden");
+
+        const estado = document.getElementById("partidos-estado");
+        estado.textContent = "Todavía no se ha subido la foto de los partidos de esta jornada.";
+        estado.classList.remove("hidden");
+
+      } catch (error) {
+
+        console.error("Error al eliminar la foto:", error);
+        alert("❌ No se pudo eliminar la foto.");
+
+      }
 
     }
 
